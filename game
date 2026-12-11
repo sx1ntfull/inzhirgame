@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ИНЖИР — симулятор официанта</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:Georgia,'Times New Roman',serif;background:radial-gradient(ellipse at 50% -20%,#4a2540 0%,#1a0f1a 55%,#0b060b 100%);color:#f0e0d0;min-height:100vh;display:flex;justify-content:center;padding:10px;overflow-x:hidden}
+#app{width:100%;max-width:1020px;display:flex;flex-direction:column;gap:10px}
+.header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(96,48,80,.55),rgba(28,16,28,.85));border:1px solid rgba(212,175,55,.35);box-shadow:0 6px 26px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,220,160,.12)}
+.brand{font-size:19px;letter-spacing:5px;color:#d4af37;font-weight:700;line-height:1.1}
+.brand small{display:block;font-size:8px;letter-spacing:3px;color:#a08090;font-weight:400;margin-top:2px}
+.hstats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hstat{text-align:center;min-width:48px}
+.hstat b{display:block;font-size:15px;color:#f5d78a;font-weight:700}
+.hstat span{font-size:8px;letter-spacing:1.5px;color:#a08090;text-transform:uppercase}
+.hstat.warn-stat b{color:#ff7b6b}
+.timer.warn b{color:#ff7b6b;animation:pulse .7s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.menu-btn{width:auto!important;margin:0!important;padding:8px 12px!important;font-size:9.5px!important;letter-spacing:1px!important;flex-shrink:0}
+.main{display:grid;grid-template-columns:1.55fr 1fr;gap:10px}
+@media(max-width:760px){.main{grid-template-columns:1fr}}
+.panel{border-radius:14px;padding:12px;background:linear-gradient(180deg,rgba(58,30,50,.5),rgba(20,12,20,.75));border:1px solid rgba(212,175,55,.2);box-shadow:inset 0 1px 0 rgba(255,220,160,.07)}
+.panel-title{font-size:10px;letter-spacing:3px;color:#c9a227;text-transform:uppercase;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.panel-title em{font-style:normal;color:#7d6570;letter-spacing:1px;font-size:9px}
+.hall{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tbl{position:relative;border-radius:12px;padding:9px;min-height:150px;display:flex;flex-direction:column;gap:5px;transition:.25s;background:linear-gradient(160deg,rgba(72,38,62,.55),rgba(22,13,22,.85));border:1px solid rgba(212,175,55,.18);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.tbl.active{border-color:rgba(245,215,138,.85);box-shadow:0 0 0 1px rgba(245,215,138,.35),0 0 22px rgba(212,175,55,.28)}
+.tbl.dirty{background:linear-gradient(160deg,rgba(70,45,35,.5),rgba(24,14,12,.9));border-color:rgba(160,90,60,.4)}
+.tbl.empty{opacity:.62}
+.tbl.calling{border-color:rgba(255,90,70,.85);box-shadow:0 0 0 2px rgba(255,90,70,.4),0 0 25px rgba(255,60,40,.35);animation:callPulse 1s ease infinite}
+@keyframes callPulse{50%{box-shadow:0 0 0 2px rgba(255,90,70,.6),0 0 35px rgba(255,60,40,.6)}}
+.tbl-top{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.tbl-num{color:#d4af37;letter-spacing:2px;font-size:10px;font-weight:700}
+.tbl-guests{color:#f0e0d0;font-size:11px}
+.pbar{height:5px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}
+.pbar i{display:block;height:100%;width:100%;border-radius:3px;transition:width .12s linear,background .3s}
+.pbar i.good{background:linear-gradient(90deg,#3fae6a,#6fdfa0)}
+.pbar i.warn{background:linear-gradient(90deg,#c99a2a,#f5d78a)}
+.pbar i.bad{background:linear-gradient(90deg,#b83b2e,#ff7b6b)}
+.tbl-label{font-size:10px;color:#b79aa8;letter-spacing:.4px;min-height:13px;line-height:1.25}
+.tbl-label.calling{color:#ff9b8b;font-weight:700;letter-spacing:.6px}
+.tbl-order{font-size:9.5px;color:#8d7380;line-height:1.35;min-height:12px;flex-grow:1}
+.tbl-order b{color:#c9a227;font-weight:400}
+.btn{border:none;border-radius:8px;padding:7px 8px;font-family:inherit;font-size:10.5px;letter-spacing:.6px;cursor:pointer;transition:.16s;width:100%;margin-top:auto;background:linear-gradient(180deg,#8a5a2a,#5c3a18);color:#ffe9b8;box-shadow:0 2px 0 rgba(0,0,0,.4),inset 0 1px 0 rgba(255,220,150,.25);font-weight:700}
+.btn:hover:not(:disabled){filter:brightness(1.22);transform:translateY(-1px)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{background:rgba(255,255,255,.05);color:#6d5a66;box-shadow:none;cursor:default;font-weight:400}
+.btn.gold{background:linear-gradient(180deg,#d4af37,#96751a);color:#26150a}
+.btn.green{background:linear-gradient(180deg,#3fae6a,#22653d);color:#eaffef}
+.btn.blue{background:linear-gradient(180deg,#3a7ec9,#1f4a7d);color:#eaf4ff}
+.btn.danger{background:linear-gradient(180deg,#c9463a,#7a1f18);color:#fff0e0}
+.btn.big{padding:12px;font-size:13px;border-radius:10px}
+.station{border-radius:10px;padding:9px;margin-bottom:8px;background:rgba(0,0,0,.28);border:1px solid rgba(212,175,55,.14)}
+.station h4{font-size:9.5px;letter-spacing:2px;color:#c9a227;text-transform:uppercase;margin-bottom:7px;display:flex;justify-content:space-between}
+.station h4 em{font-style:normal;color:#6d5a66;letter-spacing:0}
+.chip{display:flex;align-items:center;gap:5px;padding:6px 7px;border-radius:8px;background:linear-gradient(180deg,rgba(90,50,40,.6),rgba(40,20,18,.8));border:1px solid rgba(245,180,110,.28);margin-bottom:5px;cursor:pointer;font-size:10.5px;transition:.16s;animation:pop .3s ease;overflow:hidden}
+.chip:hover{filter:brightness(1.3);transform:translateX(2px)}
+.chip.wrong{background:linear-gradient(180deg,rgba(130,35,30,.75),rgba(60,15,12,.9));border-color:rgba(255,110,90,.6)}
+.chip>span:first-child{flex-shrink:0}
+.chip .tag{margin-left:auto;font-size:8.5px;color:#f5d78a;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;flex-shrink:1}
+.chip.wrong .tag{color:#ffb0a0}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.empty-note{font-size:9.5px;color:#5c4a55;font-style:italic;padding:3px 0}
+.mini-btn{background:rgba(255,255,255,.12);border:none;color:#f0e0d0;border-radius:5px;padding:3px 7px;font-size:10px;cursor:pointer;font-family:inherit;flex-shrink:0}
+.mini-btn:hover{background:rgba(255,255,255,.25)}
+.mini-btn.danger{background:rgba(200,50,40,.6)}
+.mini-btn.danger:hover{background:rgba(230,80,60,.8)}
+.carrying{border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:11px;background:linear-gradient(90deg,rgba(212,175,55,.22),rgba(212,175,55,.05));border:1px solid rgba(212,175,55,.45);color:#f5d78a;letter-spacing:.4px;animation:pop .3s ease;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.carrying.wrong{background:linear-gradient(90deg,rgba(200,50,40,.35),rgba(200,50,40,.1));border-color:rgba(255,100,80,.7);color:#ffb0a0}
+.carrying.none{background:rgba(0,0,0,.2);border-color:rgba(255,255,255,.07);color:#6d5a66;font-style:italic;display:block}
+.carrying>div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tray{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:14px 0}
+@media(max-width:520px){.tray{grid-template-columns:repeat(4,1fr)}}
+.cut{aspect-ratio:1;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:.18s;user-select:none;background:linear-gradient(160deg,rgba(80,80,80,.45),rgba(30,30,30,.7));border:1px solid rgba(255,255,255,.09);filter:grayscale(1) brightness(.6)}
+.cut:hover{transform:scale(1.09) rotate(-4deg);filter:grayscale(.5) brightness(.85)}
+.cut.done{filter:none;border-color:rgba(245,215,138,.6);background:linear-gradient(160deg,rgba(120,95,40,.6),rgba(50,35,15,.85));box-shadow:0 0 16px rgba(212,175,55,.3);animation:shine .4s}
+@keyframes shine{50%{transform:scale(1.18)}}
+.overlay{position:fixed;inset:0;background:rgba(8,4,8,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100;backdrop-filter:blur(4px);animation:fade .22s}
+@keyframes fade{from{opacity:0}}
+.modal{width:100%;max-width:440px;border-radius:16px;padding:20px;background:linear-gradient(180deg,#3d2035,#1a0f1a);border:1px solid rgba(212,175,55,.4);box-shadow:0 20px 60px rgba(0,0,0,.8);animation:up .28s cubic-bezier(.2,1.3,.5,1);max-height:92vh;overflow:auto}
+@keyframes up{from{transform:translateY(24px) scale(.96);opacity:0}}
+.modal h3{font-size:15px;color:#d4af37;letter-spacing:2px;margin-bottom:4px;text-transform:uppercase}
+.modal .sub{font-size:11px;color:#a08090;margin-bottom:14px;letter-spacing:.5px}
+.quote{font-size:12.5px;line-height:1.5;color:#f0e0d0;font-style:italic;padding:12px 14px;border-radius:10px;margin-bottom:14px;background:rgba(0,0,0,.35);border-left:3px solid #d4af37}
+.opt{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:12.5px;transition:.16s;line-height:1.3;background:linear-gradient(180deg,rgba(80,44,66,.55),rgba(32,18,32,.8));border:1px solid rgba(212,175,55,.22)}
+.opt:hover{background:linear-gradient(180deg,rgba(120,70,100,.7),rgba(52,28,52,.9));transform:translateX(4px);border-color:rgba(245,215,138,.6)}
+.opt .em{font-size:18px;flex-shrink:0}
+#menu-book{max-width:540px;max-height:84vh;overflow:auto}
+#menu-book .cat{margin-bottom:14px}
+#menu-book .cat-title{font-size:9.5px;letter-spacing:2px;color:#c9a227;text-transform:uppercase;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(212,175,55,.2)}
+#menu-book .dish{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:4px 0;line-height:1.35;border-bottom:1px dashed rgba(255,255,255,.06)}
+#menu-book .dish .price{color:#c9a227;flex-shrink:0;font-size:11px}
+.form-group{margin-bottom:10px}
+.form-label{display:block;font-size:9px;letter-spacing:1.5px;color:#8a6a7a;margin-bottom:4px;text-transform:uppercase}
+.form-input{width:100%;padding:10px 12px;border-radius:8px;background:rgba(0,0,0,.4);border:1px solid rgba(212,175,55,.3);color:#f0e0d0;font-family:inherit;font-size:14px;letter-spacing:1px;outline:none;transition:.16s}
+.form-input:focus{border-color:#d4af37;background:rgba(0,0,0,.55)}
+.form-error{color:#ff7b6b;font-size:11px;min-height:14px;margin:4px 0 10px;letter-spacing:.3px}
+.bill-row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.1)}
+.bill-row.total{font-size:16px;color:#f5d78a;font-weight:700;border-bottom:none;margin-top:6px;padding-top:10px;border-top:1px solid rgba(212,175,55,.3)}
+#toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:7px;align-items:center;pointer-events:none;max-width:90vw}
+.toast{padding:9px 20px;border-radius:22px;font-size:11.5px;letter-spacing:.6px;background:rgba(24,14,24,.96);border:1px solid rgba(212,175,55,.5);color:#f5d78a;box-shadow:0 6px 24px rgba(0,0,0,.7);animation:tin .3s,tout .4s 1.7s forwards;text-align:center}
+.toast.bad{border-color:rgba(255,110,90,.6);color:#ff9b8b}
+.toast.ok{border-color:rgba(90,220,140,.6);color:#8ce8ae}
+@keyframes tin{from{transform:translateY(-16px);opacity:0}}
+@keyframes tout{to{transform:translateY(-14px);opacity:0}}
+.admin-banner{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:linear-gradient(180deg,rgba(150,30,30,.95),rgba(60,10,10,.98));border:2px solid rgba(255,100,80,.7);box-shadow:0 8px 30px rgba(0,0,0,.7),0 0 20px rgba(255,60,40,.4);min-width:280px;max-width:92vw;animation:adminIn .35s cubic-bezier(.2,1.3,.5,1)}
+@keyframes adminIn{from{transform:translateX(-50%) translateY(30px);opacity:0}}
+.admin-avatar{font-size:32px;flex-shrink:0;animation:shake .5s ease-in-out infinite}
+@keyframes shake{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+.admin-info{flex:1;min-width:0}
+.admin-name{font-size:9px;letter-spacing:2px;color:#ff9b8b;margin-bottom:3px;font-weight:700}
+.admin-msg{font-size:11.5px;color:#ffe9d0;line-height:1.3}
+.admin-warn{font-size:9px;color:#ff7b6b;letter-spacing:1px;margin-top:3px;font-weight:700}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:34px 20px;gap:16px}
+.logo{font-size:44px;letter-spacing:14px;color:#d4af37;text-shadow:0 0 40px rgba(212,175,55,.5);font-weight:700}
+.logo-sub{font-size:10px;letter-spacing:8px;color:#8a6a7a;margin-top:-8px}
+.desc{font-size:12.5px;line-height:1.75;color:#b79aa8;max-width:470px}
+.desc b{color:#f5d78a;font-weight:400}
+.rules{display:flex;flex-direction:column;gap:7px;font-size:11.5px;color:#a08090;text-align:left;max-width:440px;width:100%}
+.rules div{display:flex;gap:9px;align-items:flex-start;line-height:1.45}
+.rules span{color:#d4af37;flex-shrink:0}
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:400px;margin:6px 0}
+.res-item{padding:12px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid rgba(212,175,55,.18)}
+.res-item b{display:block;font-size:20px;color:#f5d78a}
+.res-item span{font-size:8.5px;letter-spacing:1.5px;color:#8a6a7a;text-transform:uppercase}
+.grade{font-size:26px;letter-spacing:6px;color:#d4af37;font-weight:700}
+.progress-line{height:6px;border-radius:3px;background:rgba(0,0,0,.6);overflow:hidden;margin:8px 0}
+.progress-line i{display:block;height:100%;background:linear-gradient(90deg,#d4af37,#f5d78a);transition:width .3s}
+
+/* ---------- CHARACTER SELECT ---------- */
+.char-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:580px}
+@media(max-width:560px){.char-grid{grid-template-columns:1fr}}
+.char-card{padding:12px;border-radius:12px;cursor:pointer;transition:.18s;text-align:left;
+  background:linear-gradient(160deg,rgba(72,38,62,.55),rgba(22,13,22,.85));
+  border:1px solid rgba(212,175,55,.22)}
+.char-card:hover{transform:translateY(-3px);border-color:rgba(245,215,138,.5)}
+.char-card.selected{border-color:rgba(245,215,138,.9);box-shadow:0 0 0 2px rgba(245,215,138,.35),0 0 22px rgba(212,175,55,.35)}
+.char-emoji{font-size:26px;margin-bottom:4px}
+.char-name{color:#d4af37;font-size:14px;letter-spacing:3px;font-weight:700}
+.char-trait{color:#f5d78a;font-size:10.5px;letter-spacing:.4px;margin:3px 0 5px;line-height:1.3}
+.char-desc{color:#a08090;font-size:10.5px;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts"></div>
+<script>
+/* ═══════════════════ ПЕРСОНАЖИ ═══════════════════ */
+const CHARACTERS = [
+  {key:'sonya', name:'Соня', emoji:'😰', trait:'Ловит запару с двух столов',
+   desc:'Стоит двум столам одновременно потребовать внимания — Соня паникует, и терпение гостей тает быстрее.'},
+  {key:'bogdan', name:'Богдан', emoji:'🚬', trait:'Иногда не выходит на смену',
+   desc:'С вероятностью 35% вообще не выходит на смену. Тогда Екатерина сразу выписывает выговор.'},
+  {key:'andrey', name:'Андрей', emoji:'🍽️', trait:'Съедает 10 порций стафф-обеда',
+   desc:'Вечно голоден. Пока не поест — обслуживание замедляется. Нужно съесть 10 порций за смену, иначе штраф.'},
+  {key:'lena', name:'Лена', emoji:'😐', trait:'Иногда работает как Соня',
+   desc:'Периодами впадает в панику: если в такой момент два стола требуют внимания — терпение тает быстрее.'},
+];
+
+/* ═══════════════════ МЕНЮ БЛЮД ═══════════════════ */
+const MENU = [
+  {cat:'Холодные закуски', items:[
+    {name:'Тар-тар из лосося',emoji:'🐟',price:690},{name:'Мясное ассорти',emoji:'🥩',price:890},
+    {name:'Рыбное ассорти',emoji:'🐠',price:990},{name:'Тарелка сыров',emoji:'🧀',price:750},
+    {name:'Севиче из лосося',emoji:'🍋',price:720},{name:'Спинка сельди с маринованным луком и тёплым картофелем',emoji:'🐟',price:590},
+    {name:'Тар-тар из говядины с трюфельным кремом',emoji:'🥩',price:780},{name:'Свежие овощи «Инжир»',emoji:'🥒',price:390},
+  ]},
+  {cat:'Горячие закуски', items:[
+    {name:'Мидии в соусе дор блю',emoji:'🦪',price:640},{name:'Мозговые косточки',emoji:'🦴',price:520},
+    {name:'Ассорти закусок к пиву',emoji:'🍺',price:890},{name:'Креветки в остром соусе',emoji:'🦐',price:690},
+    {name:'Креветки темпура',emoji:'🍤',price:720},{name:'Крылья Баффало',emoji:'🍗',price:590},
+    {name:'Ассорти горячей выпечки',emoji:'🥟',price:490},{name:'Хлебная корзинка',emoji:'🍞',price:290},
+    {name:'Лепёшка тандырная с пряным маслом',emoji:'🫓',price:190},{name:'Долма с говядиной и свининой',emoji:'🍃',price:480},
+    {name:'Хачапури по-аджарски',emoji:'🧀',price:520},{name:'Хачапури по-мегрельски',emoji:'🧀',price:490},
+    {name:'Хачапури по-имеретински',emoji:'🧀',price:490},
+  ]},
+  {cat:'Салаты «Инжир»', items:[
+    {name:'Хрустящие баклажаны с черри',emoji:'🍆',price:480},{name:'Креветка с апельсином',emoji:'🍤',price:620},
+    {name:'С ростбифом и устричным айоли',emoji:'🥩',price:590},{name:'Азиатский с баклажанами и говядиной',emoji:'🍆',price:560},
+    {name:'Фирменный с куриным мясом',emoji:'🍗',price:490},{name:'Греческий салат',emoji:'🥗',price:450},
+    {name:'Цезарь с курицей',emoji:'🥗',price:520},{name:'Цезарь с тигровыми креветками',emoji:'🍤',price:680},
+  ]},
+  {cat:'Супы', items:[
+    {name:'Грибной крем-суп',emoji:'🍄',price:390},{name:'Лагман',emoji:'🍜',price:420},
+    {name:'Шурпа из баранины',emoji:'🍲',price:490},{name:'Том Ям',emoji:'🍤',price:550},
+    {name:'Харчо',emoji:'🍲',price:450},
+  ]},
+  {cat:'Горячие блюда', items:[
+    {name:'Мега Биф с яйцом и картофелем фри',emoji:'🍳',price:890},{name:'Филе лосося с кукурузой в двух текстурах',emoji:'🐟',price:790},
+    {name:'Филе сибаса с птитим и соусом «велюте»',emoji:'🐠',price:750},{name:'Бефстроганов из говядины NEW',emoji:'🥘',price:620},
+    {name:'Стейк Рибай (цена за 100 г)',emoji:'🥩',price:450},{name:'Филе миньон с овощами',emoji:'🥩',price:890},
+    {name:'Телячьи щёчки с картофельным пюре',emoji:'🥘',price:690},{name:'Рёбрышки свиные в соусе баффало',emoji:'🍖',price:720},
+    {name:'Утиное филе на гриле с печёными фруктами и ягодным соусом',emoji:'🦆',price:780},{name:'Стейк из свиной шеи',emoji:'🥩',price:650},
+    {name:'Оджахури',emoji:'🍳',price:520},{name:'Котлетки из индейки с лёгким салатом',emoji:'🍗',price:480},
+    {name:'Азиатский стейк',emoji:'🥩',price:690},
+  ]},
+  {cat:'Блюда на мангале', items:[
+    {name:'Шашлык уч панжа из барашка с курдюком «ИНЖИР»',emoji:'🍢',price:620},{name:'Шашлык из свинины «Инжир»',emoji:'🍢',price:490},
+    {name:'Люля-кебаб из курицы',emoji:'🍢',price:450},{name:'Шашлык из куриной грудки «ИНЖИР»',emoji:'🍢',price:470},
+    {name:'Люля-кебаб из говядины',emoji:'🍢',price:520},{name:'Садж-кебаб микс с овощами',emoji:'🍳',price:890},
+    {name:'Шашлык из баранины',emoji:'🍢',price:590},{name:'Люля-кебаб из баранины',emoji:'🍢',price:560},
+  ]},
+  {cat:'ВОК Лапша', items:[
+    {name:'Лапша соба с вырезкой говядины',emoji:'🍜',price:540},{name:'Рисовая лапша Пад-тай с курицей и креветками',emoji:'🍜',price:520},
+    {name:'Том Ям Удон',emoji:'🍜',price:490},
+  ]},
+  {cat:'Гарниры', items:[
+    {name:'Рис Жасмин «ИНЖИР»',emoji:'🍚',price:150},{name:'Картофель Бэби с розмарином и чесноком',emoji:'🥔',price:190},
+    {name:'Овощи гриль',emoji:'🥦',price:220},{name:'Картофельное пюре «Инжир»',emoji:'🥔',price:170},
+    {name:'Шампиньоны на мангале',emoji:'🍄',price:210},
+  ]},
+  {cat:'Хинкали', items:[
+    {name:'Хинкали классика',emoji:'🥟',price:420},{name:'Хинкали с говядиной',emoji:'🥟',price:450},
+  ]},
+  {cat:'Десерты от «Инжира»', items:[
+    {name:'Мороженое пломбир / шоколадное',emoji:'🍦',price:250},{name:'Морковный торт',emoji:'🥕',price:290},
+    {name:'Тыквенный пирог',emoji:'🎃',price:280},{name:'Сливочный пудинг с инжиром',emoji:'🍮',price:320},
+    {name:'Тарт черносмородиновый',emoji:'🫐',price:300},{name:'Пирожное «Сара Бернар»',emoji:'🍰',price:340},
+    {name:'Муссовый десерт «ИНЖИР»',emoji:'🍮',price:350},
+  ]},
+  {cat:'Плов', items:[
+    {name:'Плов с бараниной',emoji:'🍚',price:490},{name:'Плов с говядиной',emoji:'🍚',price:470},
+  ]},
+];
+const DISHES = MENU.flatMap(c=>c.items);
+
+/* ═══════════════════ НАПИТКИ ═══════════════════ */
+const DRINKS_MENU = [
+  {cat:'Алкогольные коктейли', emoji:'🍸', price:590, items:[
+    'Мякотный п/ф','Груша Тинт п/ф','Мартинес спешл п/ф','Кальпино п/ф',
+    'Черри виски сауэр','Малиновый сауэр','Азиатская Мери','Алое сауэр',
+    'Дикий призрак','Гранатовый дайкири','Искрящаяся маргарита','Фисташковый мартини',
+    'Тропические рассветы','Лонг Айленд','Май тай','Апероль',
+    'Мохито алк','Мохито б/а','Копчёный ананас',
+  ]},
+  {cat:'Чай', emoji:'🍵', price:290, items:[
+    'Облепиха-ананас','Анчан','Жасмин','Груша','Малина-лайм','Массала',
+    'Смородина-мята','Клубника-мята','Ягодный даухпав','Тимьян',
+    'Классический чёрный чай','Классический зелёный чай',
+  ]},
+  {cat:'Кофе', emoji:'☕', price:240, items:[
+    'Капучино','Латте','Американо','Эспрессо','Венский белый','Раф','Айс Латте','Латте с сиропом',
+  ]},
+  {cat:'Горячие коктейли', emoji:'🍷', price:490, items:['Глинтвейн в чайнике']},
+  {cat:'Лимонады', emoji:'🥤', price:320, items:[
+    'Маракуйя-корица','Грейпфрут-бузина','Малина-лемонграсс','Маракуйя-апельсин',
+    'Малина-личи','Клубника-базилик','Гранат яблоко','Киви-ананас',
+  ]},
+  {cat:'Смузи', emoji:'🥤', price:380, items:[
+    'Персик-маршмеллоу-чиа','Ананас-алоэ-чиа','Клубника-банан','Черничный','Манго-маракуйя',
+  ]},
+  {cat:'Шоты', emoji:'🥃', price:350, items:[
+    'Облако','Б-52','Вишнёвый','Манго спайси','Ред хот сет 3шт','Алое сет шот 3шт',
+  ]},
+  {cat:'Фреш', emoji:'🍹', price:280, items:['Апельсин','Грейпфрут','Яблоко','Морковь']},
+  {cat:'Сангрии', emoji:'🍷', price:550, items:['Красная ягода','Маракуйя-мята','Грейпфрутовая','Безалкогольная']},
+];
+const ALL_DRINKS = DRINKS_MENU.flatMap(c=>c.items.map(name=>({name,emoji:c.emoji,price:c.price,cat:c.cat})));
+
+/* ═══════════════════ ЗАПРОСЫ ГОСТЕЙ ═══════════════════ */
+const REQUESTS = [
+  {text:'Хочется освежающей закуски из сырой рыбы с цитрусом',correct:'Севиче из лосося',wrong:['Тар-тар из говядины с трюфельным кремом','Мясное ассорти']},
+  {text:'Что посоветуете из холодных закусок с говядиной и трюфелем?',correct:'Тар-тар из говядины с трюфельным кремом',wrong:['Севиче из лосося','Тарелка сыров']},
+  {text:'Хочу мидий в сливочном соусе с дор блю',correct:'Мидии в соусе дор блю',wrong:['Креветки темпура','Крылья Баффало']},
+  {text:'Хочу хачапури с яйцом и маслом, как в Аджарии',correct:'Хачапури по-аджарски',wrong:['Хачапури по-мегрельски','Хачапури по-имеретински']},
+  {text:'Хочу лёгкий салат с креветками и апельсином',correct:'Креветка с апельсином',wrong:['Цезарь с тигровыми креветками','Греческий салат']},
+  {text:'Хочу классический греческий салат',correct:'Греческий салат',wrong:['Цезарь с курицей','Фирменный с куриным мясом']},
+  {text:'Хочется наваристого грузинского супа с говядиной',correct:'Харчо',wrong:['Шурпа из баранины','Грибной крем-суп']},
+  {text:'Что-нибудь острое и тайское, с кокосовым молоком',correct:'Том Ям',wrong:['Лагман','Грибной крем-суп']},
+  {text:'Хочу сытный суп из баранины',correct:'Шурпа из баранины',wrong:['Харчо','Том Ям']},
+  {text:'Хочу стейк из говядины с кровью',correct:'Стейк Рибай (цена за 100 г)',wrong:['Филе миньон с овощами','Мега Биф с яйцом и картофелем фри']},
+  {text:'Хочу утку на гриле с печёными фруктами',correct:'Утиное филе на гриле с печёными фруктами и ягодным соусом',wrong:['Телячьи щёчки с картофельным пюре','Филе миньон с овощами']},
+  {text:'Хочу бараний шашлык с курдюком',correct:'Шашлык уч панжа из барашка с курдюком «ИНЖИР»',wrong:['Шашлык из баранины','Люля-кебаб из баранины']},
+  {text:'Хочу что-то из мангала из куриного фарша',correct:'Люля-кебаб из курицы',wrong:['Шашлык из куриной грудки «ИНЖИР»','Шашлык из свинины «Инжир»']},
+  {text:'Хочу вок-лапшу с говядиной',correct:'Лапша соба с вырезкой говядины',wrong:['Рисовая лапша Пад-тай с курицей и креветками','Том Ям Удон']},
+  {text:'Хочу хинкали с говядиной',correct:'Хинкали с говядиной',wrong:['Хинкали классика','Долма с говядиной и свининой']},
+  {text:'Хочу плов с бараниной',correct:'Плов с бараниной',wrong:['Плов с говядиной','Лагман']},
+  {text:'Хочу картофель с розмарином и чесноком',correct:'Картофель Бэби с розмарином и чесноком',wrong:['Картофельное пюре «Инжир»','Овощи гриль']},
+  {text:'Хочу сливочный десерт с инжиром',correct:'Сливочный пудинг с инжиром',wrong:['Морковный торт','Тыквенный пирог']},
+  {text:'Хочу фирменный муссовый десерт',correct:'Муссовый десерт «ИНЖИР»',wrong:['Пирожное «Сара Бернар»','Тарт черносмородиновый']},
+  {text:'Хочу сырную тарелку к вину',correct:'Тарелка сыров',wrong:['Мясное ассорти','Рыбное ассорти']},
+];
+
+/* ═══════════════════ КОНФИГ ═══════════════════ */
+const CFG = {
+  shiftDuration:200, prepCutlery:12, closingCutlery:8,
+  drinkPrep:5.5, foodPrep:13, eatTime:13,
+  decayNoOrder:4.0, decayWaiting:1.8, decayEating:0.7, decayBill:3.5,
+  spawnMin:7, spawnMax:13,
+  mistakeFood:0.28, mistakeDrink:0.22,
+  adminArrive:12, patrolMin:50, patrolMax:70, maxWarnings:3,
+  hungerRate:6.5,
+};
+
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rndInt=(a,b)=>Math.floor(rnd(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+
+function $(s){return document.querySelector(s)}
+function toast(msg,type){
+  const t=document.createElement('div');
+  t.className='toast '+(type||''); t.textContent=msg;
+  $('#toasts').appendChild(t);
+  setTimeout(()=>t.remove(),2400);
+}
+function fmt(s){
+  s=Math.max(0,Math.ceil(s));
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+function num(v){
+  v=String(v||'').replace(/[\s,₽]/g,'');
+  const n=parseFloat(v);
+  return isNaN(n)?null:n;
+}
+
+let S=null, els={}, uiTimer=0, chipSigs={bar:'',kit:''};
+
+/* ═══════════════════ СОСТОЯНИЕ ═══════════════════ */
+function newTable(id,seats){
+  return {id,seats,guests:0,patience:100,
+    orderTaken:false, drinkTimer:0, drinkReady:false, drinksServed:false,
+    foodTimer:0, foodReady:false, foodServed:false,
+    billRequested:false, eatTimer:0, dirty:false, set:false,
+    order:null, bonus:0,
+    drinkWrong:false, foodWrong:false, wrongDrink:null, wrongDish:null,
+    calledAdmin:false, mutinyTimer:0,
+    payMode:null, totalBill:0, cashGiven:0, payMistakes:0};
+}
+function newCharState(){
+  return {hunger:0, staffMeals:0, hungryToast:false,
+    panicActive:false, panicTimer:0, nextPanicTimer:rnd(15,25),
+    noShow:false, lastPanic:false};
+}
+function newState(){
+  return {
+    phase:'intro', shiftTime:CFG.shiftDuration,
+    selectedChar:null, character:null, charState:newCharState(),
+    tables:[newTable(1,2),newTable(2,4),newTable(3,4),newTable(4,6)],
+    carrying:null, nextArrival:rnd(4,8),
+    prep:{polished:0,total:CFG.prepCutlery,tablesSet:0},
+    closing:{polished:0,total:CFG.closingCutlery,checked:false},
+    paused:false, fired:false, firedReason:'',
+    tipsWithdrawn:false, withdrawnCard:null,
+    stats:{served:0,angry:0,correct:0,wrong:0,tips:0,dishes:0,mistakes:0,corrected:0,warnings:0,payMistakes:0},
+    admin:{status:'away',timer:0,targetTable:null,patrolTimer:rnd(35,50),warnings:0,maxWarnings:CFG.maxWarnings,message:'',messageTimer:0},
+  };
+}
+function charInfo(){ return CHARACTERS.find(c=>c.key===S.character)||null; }
+
+/* ═══════════════════ РЕНДЕР ═══════════════════ */
+function render(){
+  const app=$('#app'); app.innerHTML=''; els={};
+  if(S.phase==='intro')      renderIntro(app);
+  else if(S.phase==='prep')  renderPrep(app);
+  else if(S.phase==='service'||S.phase==='closing') renderService(app);
+  else if(S.phase==='results') renderResults(app);
+  else if(S.phase==='fired') renderFired(app);
+  renderAdminBanner();
+}
+
+function buildHeader(showStats){
+  const h=document.createElement('div'); h.className='header';
+  const ci=charInfo();
+  h.innerHTML=`
+    <div class="brand">ИНЖИР<small>ВОСТОЧНАЯ КУХНЯ</small></div>
+    <div class="hstats">
+      ${ci?`<div class="hstat" style="min-width:auto"><b style="font-size:16px">${ci.emoji}</b><span>${ci.name}</span></div>`:''}
+      ${showStats?`
+      <div class="hstat timer" id="h-timer"><b>${fmt(S.shiftTime)}</b><span>смена</span></div>
+      <div class="hstat"><b id="h-served">${S.stats.served}</b><span>гостей</span></div>
+      <div class="hstat"><b id="h-tips">${S.stats.tips}₽</b><span>чаевые</span></div>
+      <div class="hstat warn-stat"><b id="h-warn">${S.admin.warnings}/${S.admin.maxWarnings}</b><span>выговоры</span></div>
+      <div class="hstat"><b id="h-angry">${S.stats.angry}</b><span>уходов</span></div>`:''}
+      <button class="btn menu-btn" id="menu-btn">📖 МЕНЮ</button>
+    </div>`;
+  els.timer=h.querySelector('#h-timer');
+  const mb=h.querySelector('#menu-btn');
+  if(mb) mb.onclick=openMenu;
+  return h;
+}
+
+function renderIntro(app){
+  const d=document.createElement('div'); d.className='center';
+  d.innerHTML=`
+    <div><div class="logo">ИНЖИР</div><div class="logo-sub">РЕСТОРАН ВОСТОЧНОЙ КУХНИ</div></div>
+    <div class="desc">Выберите официанта — у каждого свой характер и свои проблемы.
+      Смена длится ~3,5 минуты, кухня и бар ошибаются, гости зовут администратора,
+      а Екатерина не прощает косяков: <b>3 выговора — увольнение</b>.</div>`;
+
+  const cards=document.createElement('div'); cards.className='char-grid';
+  CHARACTERS.forEach(c=>{
+    const card=document.createElement('div');
+    card.className='char-card'+(S.selectedChar===c.key?' selected':'');
+    card.innerHTML=`
+      <div class="char-emoji">${c.emoji}</div>
+      <div class="char-name">${c.name}</div>
+      <div class="char-trait">${c.trait}</div>
+      <div class="char-desc">${c.desc}</div>`;
+    card.onclick=()=>{ S.selectedChar=c.key; render(); };
+    cards.appendChild(card);
+  });
+  d.appendChild(cards);
+
+  const hint=document.createElement('div');
+  hint.style.cssText='font-size:11px;color:#8a6a7a;letter-spacing:1px;min-height:14px';
+  hint.textContent=S.selectedChar?'Выбран: '+CHARACTERS.find(c=>c.key===S.selectedChar).name:'Выберите официанта, чтобы начать';
+  d.appendChild(hint);
+
+  const btn=document.createElement('button');
+  btn.className='btn big gold';
+  btn.style.maxWidth='280px';
+  btn.textContent='НАЧАТЬ СМЕНУ';
+  btn.disabled=!S.selectedChar;
+  btn.onclick=startPrep;
+  d.appendChild(btn);
+
+  app.appendChild(d);
+}
+
+function renderPrep(app){
+  app.appendChild(buildHeader(false));
+  const p=document.createElement('div'); p.className='panel';
+  const step1=S.prep.polished<CFG.prepCutlery;
+  p.innerHTML=`<div class="panel-title"><span>Подготовка зала</span>
+    <em>${step1?'Шаг 1 из 2 — натри приборы':'Шаг 2 из 2 — накрой столы'}</em></div>
+    <div class="progress-line"><i id="prep-progress" style="width:0%"></i></div>
+    <div id="prep-body"></div>`;
+  app.appendChild(p);
+  const body=p.querySelector('#prep-body');
+
+  if(step1){
+    const note=document.createElement('div');
+    note.className='empty-note';
+    note.style.cssText='font-size:11.5px;color:#a08090;font-style:normal;margin:8px 0 2px';
+    note.textContent='Нажми на каждый прибор, чтобы отполировать его до блеска.';
+    body.appendChild(note);
+    const tray=document.createElement('div'); tray.className='tray';
+    const icons=['🍴','🥄','🔪','🍽️','🥢','🍴','🥄','🔪','🍽️','🥢','🍴','🥄'];
+    for(let i=0;i<CFG.prepCutlery;i++){
+      const c=document.createElement('div');
+      c.className='cut'; c.textContent=icons[i%icons.length];
+      c.onclick=()=>{
+        if(c.classList.contains('done'))return;
+        c.classList.add('done'); S.prep.polished++;
+        updatePrepProgress();
+        if(S.prep.polished>=CFG.prepCutlery){ toast('Приборы сияют! ✓','ok'); setTimeout(render,320); }
+      };
+      tray.appendChild(c);
+    }
+    body.appendChild(tray);
+  } else {
+    const note=document.createElement('div');
+    note.className='empty-note';
+    note.style.cssText='font-size:11.5px;color:#a08090;font-style:normal;margin:8px 0 10px';
+    note.textContent='Нажми на каждый стол, чтобы сервировать его к приходу гостей.';
+    body.appendChild(note);
+    const grid=document.createElement('div'); grid.className='hall';
+    S.tables.forEach(t=>{
+      const d=document.createElement('div');
+      d.className='tbl'+(t.set?' active':'');
+      d.innerHTML=`
+        <div class="tbl-top"><span class="tbl-num">СТОЛ ${t.id}</span>
+        <span class="tbl-guests">${t.set?'✓ сервирован':'👥 '+t.seats+' мест'}</span></div>
+        <div class="tbl-label">${t.set?'Приборы разложены, салфетки на месте':'Ждёт сервировки'}</div>
+        <button class="btn ${t.set?'':'gold'}" ${t.set?'disabled':''}>${t.set?'Готово ✓':'Сервировать'}</button>`;
+      d.querySelector('button').onclick=()=>{
+        if(t.set)return;
+        t.set=true; S.prep.tablesSet++;
+        toast('Стол '+t.id+' сервирован','ok');
+        render();
+        if(S.prep.tablesSet>=S.tables.length){
+          setTimeout(()=>{ toast('Зал готов. Открываемся!','ok'); startService(); },400);
+        }
+      };
+      grid.appendChild(d);
+    });
+    body.appendChild(grid);
+  }
+  updatePrepProgress();
+}
+function updatePrepProgress(){
+  const el=$('#prep-progress'); if(!el)return;
+  const total=CFG.prepCutlery+S.tables.length;
+  const done=S.prep.polished+S.prep.tablesSet;
+  el.style.width=(done/total*100)+'%';
+}
+
+function renderService(app){
+  app.appendChild(buildHeader(true));
+  const main=document.createElement('div'); main.className='main';
+
+  const hallPanel=document.createElement('div'); hallPanel.className='panel';
+  hallPanel.innerHTML=`<div class="panel-title"><span>Зал ресторана</span>
+    <em id="phase-note">${S.phase==='closing'?'Закрыто — уборка':'Обслуживание'}</em></div>`;
+  const hall=document.createElement('div'); hall.className='hall';
+  els.tables={};
+
+  S.tables.forEach(t=>{
+    const d=document.createElement('div'); d.className='tbl';
+    d.innerHTML=`
+      <div class="tbl-top">
+        <span class="tbl-num">СТОЛ ${t.id} · ${t.seats}👤</span>
+        <span class="tbl-guests">—</span>
+      </div>
+      <div class="pbar"><i class="good"></i></div>
+      <div class="tbl-label">—</div>
+      <div class="tbl-order"></div>
+      <button class="btn" disabled>—</button>`;
+    hall.appendChild(d);
+    els.tables[t.id]={
+      root:d, guests:d.querySelector('.tbl-guests'),
+      fill:d.querySelector('.pbar i'), label:d.querySelector('.tbl-label'),
+      order:d.querySelector('.tbl-order'), btn:d.querySelector('button')
+    };
+    els.tables[t.id].btn.onclick=()=>onTableClick(t);
+  });
+  hallPanel.appendChild(hall); main.appendChild(hallPanel);
+
+  const side=document.createElement('div'); side.className='panel';
+  side.innerHTML=`
+    <div class="panel-title"><span>Раздача</span></div>
+    <div id="char-station"></div>
+    <div class="carrying none" id="carry">Руки свободны</div>
+    <div class="station" id="st-bar"><h4>Бар <em id="bar-count">0</em></h4><div id="bar-list"></div></div>
+    <div class="station" id="st-kitchen"><h4>Кухня <em id="kit-count">0</em></h4><div id="kit-list"></div></div>`;
+  main.appendChild(side);
+  app.appendChild(main);
+
+  els.carry=side.querySelector('#carry');
+  els.barList=side.querySelector('#bar-list');
+  els.kitList=side.querySelector('#kit-list');
+  els.barCount=side.querySelector('#bar-count');
+  els.kitCount=side.querySelector('#kit-count');
+  els.phaseNote=hallPanel.querySelector('#phase-note');
+
+  chipSigs={bar:'',kit:''};
+
+  els.barList.onclick=e=>{
+    const ret=e.target.closest('[data-return]');
+    if(ret){ const [k,id]=ret.dataset.return.split(':'); returnItem(+id,k); return; }
+    const c=e.target.closest('[data-pick]');
+    if(!c) return;
+    pickup(+c.dataset.pick,'drinks');
+  };
+  els.kitList.onclick=e=>{
+    const ret=e.target.closest('[data-return]');
+    if(ret){ const [k,id]=ret.dataset.return.split(':'); returnItem(+id,k); return; }
+    const c=e.target.closest('[data-pick]');
+    if(!c) return;
+    pickup(+c.dataset.pick,'food');
+  };
+
+  buildCharStation();
+  updateUI(true);
+  if(S.phase==='closing') renderClosingBar(app);
+}
+
+/* ---------- Панель персонажа ---------- */
+function buildCharStation(){
+  const el=$('#char-station'); if(!el||!S.character) return;
+  const ch=S.character;
+  if(ch==='andrey'){
+    el.innerHTML=`<div class="station">
+      <h4>Андрей <em id="cs-meals">0/10</em></h4>
+      <div class="pbar" style="margin:4px 0 6px"><i id="cs-hunger" class="good" style="width:0%"></i></div>
+      <button class="btn" id="cs-eat" disabled>🍽️ Съесть стафф-обед</button>
+      <div style="font-size:10px;color:#8a6a7a;margin-top:4px" id="cs-hunger-txt">Сыт</div>
+    </div>`;
+    els.csMeals=el.querySelector('#cs-meals');
+    els.csHunger=el.querySelector('#cs-hunger');
+    els.csEat=el.querySelector('#cs-eat');
+    els.csHungerTxt=el.querySelector('#cs-hunger-txt');
+    els.csEat.onclick=eatStaffMeal;
+  } else {
+    el.innerHTML=`<div class="station">
+      <h4><span id="cs-name"></span> <em id="cs-state"></em></h4>
+      <div style="font-size:11px;line-height:1.4" id="cs-msg"></div>
+    </div>`;
+    els.csName=el.querySelector('#cs-name');
+    els.csState=el.querySelector('#cs-state');
+    els.csMsg=el.querySelector('#cs-msg');
+    if(ch==='sonya') els.csName.textContent='Соня · паника';
+    if(ch==='lena')  els.csName.textContent='Лена · как Соня';
+    if(ch==='bogdan')els.csName.textContent='Богдан · прогулы';
+  }
+}
+
+function updateCharStation(){
+  const ch=S.character; if(!ch) return;
+  const cs=S.charState;
+  if(ch==='andrey'){
+    if(!els.csMeals) return;
+    els.csMeals.textContent=cs.staffMeals+'/10';
+    els.csHunger.style.width=Math.round(cs.hunger)+'%';
+    els.csHunger.className=cs.hunger>=100?'bad':cs.hunger>60?'warn':'good';
+    els.csEat.disabled=cs.hunger<40;
+    els.csHungerTxt.textContent=cs.hunger>=100?'Голоден! Обслуживание замедлено':
+      cs.hunger>=40?'Можно поесть':'Сыт ('+Math.round(100-cs.hunger)+'%)';
+    els.csHungerTxt.style.color=cs.hunger>=100?'#ff9b8b':'#8a6a7a';
+  } else if(ch==='sonya'){
+    if(!els.csState) return;
+    const cnt=attentionCount();
+    const panic=cnt>=2;
+    els.csState.textContent=panic?'паника':'спокойна';
+    els.csState.style.color=panic?'#ff9b8b':'#6d5a66';
+    els.csMsg.textContent=panic
+      ?'😰 ПАНИКА! Столов требуют внимания: '+cnt+'. Терпение тает быстрее.'
+      :'Спокойна. Столов требуют внимания: '+cnt+'.';
+    els.csMsg.style.color=panic?'#ff9b8b':'#8a6a7a';
+  } else if(ch==='lena'){
+    if(!els.csState) return;
+    const panic=cs.panicActive;
+    const eff=panic&&attentionCount()>=2;
+    els.csState.textContent=panic?'паника':'спокойна';
+    els.csState.style.color=panic?'#ff9b8b':'#6d5a66';
+    els.csMsg.textContent=panic
+      ?(eff?'😰 Паникует — как Соня! Терпение тает быстрее.'
+           :'Паникует, но пока держится.')
+      :'Работает как обычно.';
+    els.csMsg.style.color=panic?'#ff9b8b':'#8a6a7a';
+  } else if(ch==='bogdan'){
+    if(!els.csState) return;
+    els.csState.textContent=cs.noShow?'прогул':'на смене';
+    els.csState.style.color=cs.noShow?'#ff9b8b':'#6d5a66';
+    els.csMsg.textContent=cs.noShow
+      ?'🚬 Не вышел на смену — выговор уже в личном деле.'
+      :'Сегодня вышел. Но это не точно.';
+    els.csMsg.style.color=cs.noShow?'#ff9b8b':'#8a6a7a';
+  }
+}
+
+function renderClosingBar(app){
+  const p=document.createElement('div'); p.className='panel';
+  p.innerHTML=`<div class="panel-title"><span>Закрытие смены</span><em>Убери зал и сдай смену</em></div>
+    <div id="close-body"></div>`;
+  app.appendChild(p);
+  const body=p.querySelector('#close-body');
+  const dirtyCount=S.tables.filter(t=>t.dirty).length;
+  const polished=S.closing.polished;
+  const allClean=dirtyCount===0, allPolished=polished>=CFG.closingCutlery;
+  body.innerHTML=`
+    <div class="progress-line"><i id="close-progress" style="width:0%"></i></div>
+    <div style="font-size:11.5px;color:#a08090;margin:8px 0 4px">
+      ${allClean?'✓ Столы убраны':'Протри столы: осталось <b style="color:#f5d78a">'+dirtyCount+'</b>'}
+      &nbsp;·&nbsp;
+      ${allPolished?'✓ Приборы натёрты':'Приборы: <b style="color:#f5d78a">'+polished+'/'+CFG.closingCutlery+'</b>'}
+    </div>`;
+  if(!allPolished){
+    const tray=document.createElement('div'); tray.className='tray';
+    const icons=['🍴','🥄','🔪','🍽️','🥢','🍴','🥄','🔪'];
+    for(let i=0;i<CFG.closingCutlery;i++){
+      const c=document.createElement('div');
+      c.className='cut'+(i<polished?' done':'');
+      c.textContent=icons[i%icons.length];
+      c.onclick=()=>{
+        if(c.classList.contains('done')||i!==S.closing.polished)return;
+        c.classList.add('done'); S.closing.polished++;
+        toast('Прибор натёрт ✓','ok'); render();
+      };
+      tray.appendChild(c);
+    }
+    body.appendChild(tray);
+  }
+  const btn=document.createElement('button');
+  btn.className='btn big gold';
+  btn.textContent='ПРОВЕРИТЬ ЗАЛ И ЗАКРЫТЬ СМЕНУ';
+  btn.disabled=!(allClean&&allPolished);
+  btn.onclick=()=>finishShift();
+  body.appendChild(btn);
+  updateClosingProgress();
+}
+function updateClosingProgress(){
+  const el=$('#close-progress'); if(!el)return;
+  const dirty=S.tables.filter(t=>t.dirty).length;
+  const total=S.tables.length+CFG.closingCutlery;
+  const done=(S.tables.length-dirty)+S.closing.polished;
+  el.style.width=(done/total*100)+'%';
+}
+
+function renderResults(app){
+  const st=S.stats;
+  const base=st.served*25+st.correct*35+st.tips-st.angry*60-st.mistakes*30-st.payMistakes*20;
+  let extra=0, extraNote='';
+  if(S.character==='andrey'){
+    const missed=Math.max(0,10-S.charState.staffMeals);
+    extra-=missed*25;
+    extraNote='🍽️ Андрей съел '+S.charState.staffMeals+'/10 порций'+(missed?' — штраф −'+(missed*25):' — молодец');
+  }
+  if(S.character==='bogdan'&&S.charState.noShow){
+    extraNote='🚬 Богдан прогулял смену — выговор уже был.';
+  }
+  const total=Math.max(0,Math.round(base+extra));
+  let grade,comment;
+  if(total>=900){grade='ШЕФ-ОФИЦИАНТ';comment='Идеальная смена. Гости в восторге, Екатерина даже улыбнулась.'}
+  else if(total>=600){grade='ОПЫТНЫЙ';comment='Уверенная работа. Екатерина довольна (по её меркам).'}
+  else if(total>=350){grade='СТАЖЁР';comment='Неплохо, но косяков было много.'}
+  else if(total>=150){grade='НОВИЧОК';comment='Смена выдалась тяжёлой. Екатерина не в восторге.'}
+  else {grade='ПРОВАЛ';comment='Гости разбежались, косяки на каждом шагу.'}
+
+  const ci=charInfo();
+  const tipBtn = st.tips>0
+    ? (S.tipsWithdrawn
+        ? `<button class="btn big green" disabled>✓ ВЫВЕДЕНО НА КАРТУ ${S.withdrawnCard||''}</button>`
+        : `<button class="btn big gold" onclick="openTipsWithdraw()">💳 ВЫВЕСТИ ЧАЕВЫЕ (${st.tips}₽)</button>`)
+    : '';
+
+  const d=document.createElement('div'); d.className='center';
+  d.innerHTML=`
+    ${ci?`<div style="font-size:12px;letter-spacing:3px;color:#c9a227">${ci.emoji} ${ci.name.toUpperCase()}</div>`:''}
+    <div class="logo" style="font-size:30px;letter-spacing:8px">СМЕНА ЗАКРЫТА</div>
+    <div class="grade">${grade}</div>
+    <div class="desc" style="max-width:400px">${comment}</div>
+    ${extraNote?`<div style="font-size:12px;color:#f5d78a;letter-spacing:.5px">${extraNote}</div>`:''}
+    <div class="res-grid">
+      <div class="res-item"><b>${st.served}</b><span>Гостей</span></div>
+      <div class="res-item"><b>${st.tips}₽</b><span>Чаевые</span></div>
+      <div class="res-item"><b>${st.correct}/${st.correct+st.wrong}</b><span>Верных советов</span></div>
+      <div class="res-item"><b>${st.angry}</b><span>Уходов</span></div>
+      <div class="res-item"><b>${st.mistakes}</b><span>Косяков подано</span></div>
+      <div class="res-item"><b>${st.warnings}</b><span>Выговоров</span></div>
+    </div>
+    <div style="font-size:12px;color:#8a6a7a;letter-spacing:1px">ИТОГОВЫЙ СЧЁТ</div>
+    <div class="logo" style="font-size:38px;letter-spacing:2px;margin-top:-10px">${total}</div>
+    <div style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:300px;margin-top:8px">
+      ${tipBtn}
+      <button class="btn big" style="background:linear-gradient(180deg,#6a3f60,#3a2040)" onclick="restart()">НОВАЯ СМЕНА</button>
+    </div>`;
+  app.appendChild(d);
+}
+
+function renderFired(app){
+  const d=document.createElement('div'); d.className='center';
+  d.innerHTML=`
+    <div class="logo" style="color:#ff7b6b;font-size:32px;letter-spacing:6px">УВОЛЕН</div>
+    <div style="font-size:16px;color:#ff9b8b;font-style:italic;max-width:400px;line-height:1.5">«${S.firedReason||'Вы не справляетесь со своими обязанностями.'}»</div>
+    <div class="desc" style="max-width:400px">Екатерина подписала приказ. Смена окончена досрочно.</div>
+    <div class="res-grid">
+      <div class="res-item"><b>${S.stats.served}</b><span>Гостей</span></div>
+      <div class="res-item"><b>${S.stats.warnings}/${S.admin.maxWarnings}</b><span>Выговоров</span></div>
+      <div class="res-item"><b>${S.stats.mistakes}</b><span>Косяков</span></div>
+      <div class="res-item"><b>${S.stats.angry}</b><span>Уходов</span></div>
+    </div>
+    <button class="btn big gold" style="max-width:280px" onclick="restart()">ПОПРОБОВАТЬ СНОВА</button>`;
+  app.appendChild(d);
+}
+
+function renderAdminBanner(){
+  const ex=$('#admin-banner'); if(ex) ex.remove();
+  if(!S||S.admin.status==='away'||!S.admin.message) return;
+  if(!['service','closing'].includes(S.phase)) return;
+  const b=document.createElement('div');
+  b.className='admin-banner'; b.id='admin-banner';
+  b.innerHTML=`
+    <span class="admin-avatar">😤</span>
+    <div class="admin-info">
+      <div class="admin-name">ЕКАТЕРИНА · АДМИНИСТРАТОР</div>
+      <div class="admin-msg">${S.admin.message}</div>
+      ${S.admin.warnings>0?`<div class="admin-warn">ВЫГОВОРЫ: ${S.admin.warnings}/${S.admin.maxWarnings}</div>`:''}
+    </div>`;
+  document.body.appendChild(b);
+}
+
+/* ═══════════════════ КНИГА МЕНЮ ═══════════════════ */
+function openMenu(){
+  if(!S||S.paused) return;
+  S.paused=true;
+  const ov=document.createElement('div'); ov.className='overlay';
+  let html='<div class="modal" id="menu-book"><h3>Меню «Инжир»</h3><div class="sub">Восточная кухня · полная карта</div>';
+  html+='<div class="cat-title" style="margin-top:8px">Кухня</div>';
+  MENU.forEach(cat=>{
+    html+='<div class="cat"><div class="cat-title">'+cat.cat+'</div>';
+    cat.items.forEach(d=>{ html+='<div class="dish"><span>'+d.emoji+' '+d.name+'</span><span class="price">'+d.price+'₽</span></div>'; });
+    html+='</div>';
+  });
+  html+='<div class="cat-title" style="margin-top:12px">Напитки</div>';
+  DRINKS_MENU.forEach(cat=>{
+    html+='<div class="cat"><div class="cat-title">'+cat.cat+'</div>';
+    cat.items.forEach(name=>{ html+='<div class="dish"><span>'+cat.emoji+' '+name+'</span><span class="price">'+cat.price+'₽</span></div>'; });
+    html+='</div>';
+  });
+  html+='<button class="btn big gold" id="menu-close">ЗАКРЫТЬ</button></div>';
+  ov.innerHTML=html;
+  document.body.appendChild(ov);
+  const close=()=>{ ov.remove(); if(S) S.paused=false; };
+  ov.querySelector('#menu-close').onclick=close;
+  ov.onclick=e=>{ if(e.target===ov) close(); };
+}
+
+/* ═══════════════════ ФАЗЫ ═══════════════════ */
+function startPrep(){
+  if(!S.selectedChar){ toast('Сначала выберите официанта','bad'); return; }
+  S.character=S.selectedChar;
+  S.charState=newCharState();
+  S.phase='prep'; render();
+}
+function startService(){
+  S.phase='service'; S.shiftTime=CFG.shiftDuration; S.nextArrival=rnd(3,7);
+  render();
+  toast('Смена открыта. '+charInfo().name+' в деле.','ok');
+  if(S.character==='bogdan'&&Math.random()<0.35){
+    S.charState.noShow=true;
+    setTimeout(()=>{
+      if(S&&S.phase==='service'&&!S.fired){
+        addWarning('Богдан не вышел на смену. Опять прогул!');
+      }
+    },1600);
+  }
+}
+function startClosing(){
+  S.phase='closing'; S.carrying=null;
+  S.admin.status='away'; S.admin.message='';
+  S.tables.forEach(t=>{
+    if(t.guests>0||t.orderTaken) t.dirty=true;
+    t.guests=0; t.orderTaken=false; t.drinkReady=false; t.foodReady=false;
+    t.drinksServed=false; t.foodServed=false; t.billRequested=false;
+    t.order=null; t.calledAdmin=false; t.payMode=null;
+  });
+  render(); toast('Смена окончена. Пора убираться.','');
+}
+function finishShift(){ S.phase='results'; render(); }
+function restart(){ S=newState(); render(); }
+window.startPrep=startPrep; window.restart=restart;
+
+/* ═══════════════════ ЦИКЛ ═══════════════════ */
+let last=0;
+function loop(ts){
+  const dt=Math.min(0.08,(ts-last)/1000); last=ts;
+  if(S&&!S.paused) update(dt);
+  uiTimer+=dt;
+  if(uiTimer>0.06){
+    uiTimer=0;
+    if(S&&(S.phase==='service'||S.phase==='closing')) updateUI();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop);});
+
+function update(dt){
+  if(!S) return;
+  if(S.admin.messageTimer>0){
+    S.admin.messageTimer-=dt;
+    if(S.admin.messageTimer<=0) S.admin.message='';
+    renderAdminBanner();
+  }
+  if(S.phase==='service'){
+    S.shiftTime-=dt;
+    if(S.shiftTime<=0){ S.shiftTime=0; startClosing(); return; }
+    S.nextArrival-=dt;
+    if(S.nextArrival<=0){ trySpawnGuests(); S.nextArrival=rnd(CFG.spawnMin,CFG.spawnMax); }
+    updateCharacter(dt);
+    const mult=computeDecayMult();
+    S.tables.forEach(t=>updateTable(t,dt,mult));
+    updateAdmin(dt);
+  } else if(S.phase==='closing'){
+    updateClosingProgress();
+  }
+}
+
+/* ---------- Персонажные механики ---------- */
+function needsAttention(t){
+  if(!t||t.dirty||t.guests===0) return false;
+  if(!t.orderTaken) return true;
+  if(t.drinkReady&&!t.drinksServed) return true;
+  if(t.foodReady&&!t.foodServed) return true;
+  if(t.billRequested) return true;
+  return false;
+}
+function attentionCount(){ return S.tables.filter(needsAttention).length; }
+
+function isPanicNow(){
+  if(!S.character) return false;
+  const cnt=attentionCount();
+  if(S.character==='sonya') return cnt>=2;
+  if(S.character==='lena')  return S.charState.panicActive&&cnt>=2;
+  return false;
+}
+function computeDecayMult(){
+  let m=1;
+  if(isPanicNow()) m*=(S.character==='sonya'?1.55:1.45);
+  if(S.character==='andrey'&&S.charState.hunger>=100) m*=1.45;
+  return m;
+}
+
+function updateCharacter(dt){
+  const ch=S.character, cs=S.charState;
+  if(!ch||!cs) return;
+
+  if(ch==='lena'){
+    if(!cs.panicActive){
+      cs.nextPanicTimer-=dt;
+      if(cs.nextPanicTimer<=0){ cs.panicActive=true; cs.panicTimer=rnd(12,20); }
+    } else {
+      cs.panicTimer-=dt;
+      if(cs.panicTimer<=0){ cs.panicActive=false; cs.nextPanicTimer=rnd(18,35); }
+    }
+  }
+
+  if(ch==='andrey'){
+    cs.hunger=Math.min(100,cs.hunger+dt*CFG.hungerRate);
+    if(cs.hunger>=100&&!cs.hungryToast){
+      cs.hungryToast=true;
+      toast('🍽️ Андрей голоден! Обслуживание замедлилось','bad');
+    }
+  }
+
+  const eff=isPanicNow();
+  if(eff&&!cs.lastPanic){
+    toast(ch==='sonya'?'😰 Соня в панике! Терпение тает быстрее':'😰 Лена паникует, как Соня!','bad');
+  }
+  cs.lastPanic=eff;
+}
+
+function eatStaffMeal(){
+  if(S.character!=='andrey') return;
+  const cs=S.charState;
+  if(cs.hunger<40) return;
+  cs.hunger=0;
+  cs.staffMeals++;
+  cs.hungryToast=false;
+  toast('🍽️ Андрей поел ('+cs.staffMeals+'/10)','ok');
+  updateUI();
+}
+
+function updateAdmin(dt){
+  if(S.fired) return;
+  if(S.admin.status==='called'){
+    S.admin.timer-=dt;
+    if(S.admin.timer<=0) resolveAdminArrival();
+  } else if(S.admin.status==='away'){
+    S.admin.patrolTimer-=dt;
+    if(S.admin.patrolTimer<=0){ startPatrol(); S.admin.patrolTimer=rnd(CFG.patrolMin,CFG.patrolMax); }
+  } else if(S.admin.status==='here'){
+    S.admin.timer-=dt;
+    if(S.admin.timer<=0){ S.admin.status='away'; S.admin.message=''; renderAdminBanner(); }
+  }
+}
+
+function trySpawnGuests(){
+  const free=S.tables.filter(t=>t.guests===0&&!t.dirty);
+  if(!free.length) return;
+  const t=pick(free);
+  const guests=rndInt(1,t.seats);
+  Object.assign(t,{guests,patience:100,
+    orderTaken:false,drinksServed:false,foodServed:false,
+    drinkReady:false,foodReady:false,billRequested:false,
+    drinkTimer:0,foodTimer:0,eatTimer:0,order:null,bonus:0,
+    drinkWrong:false,foodWrong:false,wrongDrink:null,wrongDish:null,
+    calledAdmin:false,mutinyTimer:0,payMode:null,totalBill:0,cashGiven:0,payMistakes:0});
+  toast('Стол '+t.id+': пришли гости ('+guests+')');
+}
+
+function updateTable(t,dt,mult){
+  if(t.guests===0||t.dirty) return;
+  mult=mult||1;
+  let decay;
+  if(!t.orderTaken) decay=CFG.decayNoOrder;
+  else if(!t.drinksServed||!t.foodServed) decay=CFG.decayWaiting;
+  else if(!t.billRequested) decay=CFG.decayEating;
+  else decay=CFG.decayBill;
+
+  t.patience-=decay*dt*mult;
+
+  if(t.patience<25&&!t.calledAdmin&&!t.orderTaken){
+    t.mutinyTimer=(t.mutinyTimer||0)+dt;
+    if(t.mutinyTimer>3){ t.calledAdmin=true; callAdmin(t); }
+  } else { t.mutinyTimer=0; }
+
+  if(t.patience<=0){ guestsLeaveAngry(t); return; }
+
+  if(t.orderTaken){
+    if(!t.drinksServed&&!t.drinkReady&&t.drinkTimer>0){
+      t.drinkTimer-=dt;
+      if(t.drinkTimer<=0){
+        t.drinkReady=true; t.drinkTimer=0;
+        if(Math.random()<CFG.mistakeDrink && t.order){
+          t.drinkWrong=true;
+          const others=ALL_DRINKS.filter(d=>d.name!==t.order.drink);
+          t.wrongDrink=pick(others).name;
+        } else { t.drinkWrong=false; t.wrongDrink=null; }
+      }
+    }
+    if(!t.foodServed&&!t.foodReady&&t.foodTimer>0){
+      t.foodTimer-=dt;
+      if(t.foodTimer<=0){
+        t.foodReady=true; t.foodTimer=0;
+        if(Math.random()<CFG.mistakeFood && t.order){
+          t.foodWrong=true;
+          const others=DISHES.filter(d=>d.name!==t.order.dish);
+          t.wrongDish=pick(others).name;
+        } else { t.foodWrong=false; t.wrongDish=null; }
+      }
+    }
+  }
+
+  if(t.foodServed&&!t.billRequested){
+    t.eatTimer-=dt;
+    if(t.eatTimer<=0){
+      t.billRequested=true;
+      t.payMode=Math.random()<0.5?'cash':'card';
+      t.totalBill=calcBill(t);
+      if(t.payMode==='cash') t.cashGiven=pickCashGiven(t.totalBill);
+      t.patience=100;
+    }
+  }
+}
+
+function guestsLeaveAngry(t){
+  Object.assign(t,{guests:0,dirty:true,orderTaken:false,drinkReady:false,foodReady:false,
+    drinksServed:false,foodServed:false,billRequested:false,order:null,calledAdmin:false,payMode:null});
+  if(S.carrying&&S.carrying.tableId===t.id) S.carrying=null;
+  S.stats.angry++;
+  toast('Стол '+t.id+': гости ушли возмущёнными','bad');
+}
+
+/* ═══════════════════ ЕКАТЕРИНА ═══════════════════ */
+function callAdmin(t){
+  if(S.admin.status==='called'){ toast('🚨 Стол '+t.id+' тоже зовёт администратора!','bad'); return; }
+  S.admin.status='called';
+  S.admin.targetTable=t.id;
+  S.admin.timer=CFG.adminArrive;
+  S.admin.message='Меня вызывают? Гость за столом '+t.id+' недоволен. Иду.';
+  S.admin.messageTimer=CFG.adminArrive;
+  toast('🚨 Стол '+t.id+' вызвал администратора!','bad');
+  renderAdminBanner(); updateUI();
+}
+function resolveAdminArrival(){
+  const t=getTable(S.admin.targetTable);
+  S.admin.status='here'; S.admin.timer=5;
+  if(!t||t.guests===0||t.dirty){
+    S.admin.message='Хм, стол уже свободен. Иду дальше.';
+    S.admin.messageTimer=4; renderAdminBanner(); return;
+  }
+  const serviced=t.drinksServed&&t.foodServed;
+  if(serviced&&t.patience>40){
+    S.admin.message='Гости за столом '+t.id+' довольны. Неплохо.';
+    S.admin.messageTimer=5;
+    S.stats.tips+=80; toast('Екатерина довольна. +80₽','ok');
+  } else {
+    addWarning('Стол '+t.id+' до сих пор не обслужен! Это недопустимо.');
+    t.patience=Math.max(5,t.patience-25);
+  }
+  renderAdminBanner();
+}
+function startPatrol(){
+  if(S.admin.status!=='away') return;
+  S.admin.status='here'; S.admin.timer=5;
+  let worst=null,worstScore=101;
+  S.tables.forEach(t=>{
+    if(t.guests>0&&!t.dirty&&t.patience<worstScore){ worstScore=t.patience; worst=t; }
+  });
+  if(worstScore<30&&worst){ addWarning('Стол '+worst.id+' еле дышит! Что у вас происходит?'); }
+  else if(worstScore<60&&worst){
+    S.admin.message='Проверка зала. Стол '+worst.id+' — ускоряемся.';
+    S.admin.messageTimer=5; renderAdminBanner();
+  } else {
+    S.admin.message='Проверка зала. Чисто, гости довольны. Хвалю.';
+    S.admin.messageTimer=5;
+    S.stats.tips+=40; toast('Екатерина довольна. +40₽','ok');
+    renderAdminBanner();
+  }
+}
+function addWarning(msg){
+  S.admin.warnings++; S.stats.warnings++;
+  S.admin.status='here'; S.admin.timer=6;
+  S.admin.message='⚠️ '+msg+' ('+S.admin.warnings+'/'+S.admin.maxWarnings+')';
+  S.admin.messageTimer=6.5;
+  toast('Екатерина: '+msg,'bad');
+  if(S.admin.warnings>=S.admin.maxWarnings){
+    setTimeout(()=>fireServer('Слишком много жалоб. Вы уволены.'),1200);
+  }
+  renderAdminBanner(); updateUI();
+}
+function fireServer(reason){
+  document.querySelectorAll('.overlay').forEach(o=>o.remove());
+  S.fired=true; S.phase='fired'; S.firedReason=reason; S.paused=false;
+  render();
+}
+
+/* ═══════════════════ ДЕЙСТВИЯ ═══════════════════ */
+function getTable(id){ return S.tables.find(x=>x.id===id); }
+
+function calcBill(t){
+  const dish=DISHES.find(d=>d.name===t.order.dish)||{price:500};
+  const drink=ALL_DRINKS.find(d=>d.name===t.order.drink)||{price:300};
+  return (dish.price+drink.price)*t.guests;
+}
+function pickCashGiven(total){
+  const rounded=Math.ceil(total/500)*500;
+  if(rounded>total+10) return rounded;
+  return rounded+500;
+}
+function tableStageText(t){
+  if(t.dirty) return 'Нужно убрать';
+  if(t.guests===0) return 'Свободен';
+  if(t.calledAdmin&&S.admin.status==='called') return '🚨 Вызвали администратора';
+  if(!t.orderTaken) return 'Ждут, когда примут заказ';
+  if(!t.drinksServed&&t.drinkReady) return 'Напитки готовы на баре';
+  if(!t.drinksServed) return 'Готовятся напитки…';
+  if(!t.foodServed&&t.foodReady) return 'Блюда готовы на кухне';
+  if(!t.foodServed) return 'Готовятся блюда…';
+  if(!t.billRequested) return 'Кушают';
+  if(t.payMode==='cash') return 'Просит счёт (наличные)';
+  return 'Просит счёт (карта)';
+}
+function tableAction(t){
+  if(t.dirty) return {label:'Убрать стол',act:'clean'};
+  if(t.guests===0) return {label:'Свободно',act:null};
+  if(!t.orderTaken) return {label:'Принять заказ',act:'order'};
+  const c=S.carrying;
+  if(c&&c.tableId===t.id){
+    if(c.kind==='drinks') return {label:'Подать напитки',act:'serve_drinks'};
+    if(c.kind==='food')   return {label:'Подать блюда',act:'serve_food'};
+  }
+  if(!t.drinksServed&&t.drinkReady) return {label:'Напитки на баре →',act:null};
+  if(!t.foodServed&&t.foodReady)   return {label:'Блюда на кухне →',act:null};
+  if(t.billRequested) return {label:t.payMode==='cash'?'💵 Оплата (нал.)':'💳 Оплата (карта)',act:'pay'};
+  return {label:'Обслуживается…',act:null};
+}
+function onTableClick(t){
+  const a=tableAction(t);
+  if(!a.act) return;
+  if(a.act==='order')             openOrderModal(t);
+  else if(a.act==='serve_drinks') serveItem(t,'drinks');
+  else if(a.act==='serve_food')   serveItem(t,'food');
+  else if(a.act==='pay')          openPaymentModal(t);
+  else if(a.act==='clean')        cleanTable(t);
+}
+function pickup(tableId,kind){
+  const t=getTable(tableId);
+  if(!t) return;
+  if(S.carrying){ toast('Руки заняты — сначала отдай','bad'); return; }
+  if(kind==='drinks'){
+    if(!t.drinkReady||t.drinksServed) return;
+    if(t.drinkWrong){ toast('Косяк бара! Верни заказ на переделку','bad'); return; }
+    t.drinkReady=false;
+    S.carrying={tableId:t.id,kind:'drinks'};
+    toast('Взял напитки для стола '+t.id);
+  } else {
+    if(!t.foodReady||t.foodServed) return;
+    if(t.foodWrong){ toast('Косяк кухни! Верни заказ на переделку','bad'); return; }
+    t.foodReady=false;
+    S.carrying={tableId:t.id,kind:'food'};
+    toast('Взял блюда для стола '+t.id);
+  }
+  updateUI();
+}
+function returnItem(tableId,kind){
+  const t=getTable(tableId);
+  if(!t) return;
+  if(kind==='drinks'&&t.drinkWrong){
+    t.drinkWrong=false; t.wrongDrink=null;
+    t.drinkTimer=CFG.drinkPrep*0.6; t.drinkReady=false;
+    S.stats.corrected++; S.stats.mistakes++;
+    toast('Бар переделает напитки. Молодец, что проверил!','ok');
+    updateUI();
+  } else if(kind==='food'&&t.foodWrong){
+    t.foodWrong=false; t.wrongDish=null;
+    t.foodTimer=CFG.foodPrep*0.6; t.foodReady=false;
+    S.stats.corrected++; S.stats.mistakes++;
+    toast('Кухня переделает блюдо. Хорошо, что заметил!','ok');
+    updateUI();
+  }
+}
+function serveItem(t,kind){
+  const c=S.carrying;
+  if(!c||c.tableId!==t.id||c.kind!==kind) return;
+  if(kind==='drinks'){ t.drinksServed=true; toast('Стол '+t.id+': напитки поданы ✓','ok'); }
+  else {
+    t.foodServed=true; t.eatTimer=CFG.eatTime;
+    t.patience=Math.max(t.patience,85);
+    toast('Стол '+t.id+': блюда поданы ✓','ok');
+  }
+  S.carrying=null;
+  updateUI();
+}
+function cleanTable(t){
+  t.dirty=false;
+  if(S.phase==='closing'){ render(); return; }
+  toast('Стол '+t.id+' убран ✓','ok');
+  updateUI();
+}
+
+/* ═══════════════════ ЗАКАЗ ═══════════════════ */
+function openOrderModal(t){
+  S.paused=true;
+  const req=pick(REQUESTS);
+  const options=shuffle([req.correct,...req.wrong]);
+  const dishByName=n=>DISHES.find(d=>d.name===n)||{name:n,emoji:'🍽️',price:0};
+  const ov=document.createElement('div'); ov.className='overlay';
+  ov.innerHTML=`
+    <div class="modal">
+      <h3>Стол ${t.id} · ${t.guests} ${t.guests===1?'гость':'гостей'}</h3>
+      <div class="sub">Гость обращается к вам</div>
+      <div class="quote">«${req.text}»</div>
+      <div style="font-size:9.5px;letter-spacing:2px;color:#8a6a7a;margin-bottom:9px">ЧТО ПОСОВЕТУЕТЕ?</div>
+      <div id="opts"></div>
+    </div>`;
+  const opts=ov.querySelector('#opts');
+  options.forEach(name=>{
+    const d=dishByName(name);
+    const b=document.createElement('div'); b.className='opt';
+    b.innerHTML=`<span class="em">${d.emoji}</span><span>${d.name}</span>`;
+    b.onclick=()=>{
+      const correct=name===req.correct;
+      if(correct){ S.stats.correct++; t.bonus=60; toast('Верный совет! Гость доволен','ok'); }
+      else { S.stats.wrong++; t.bonus=0; toast('Гость ждал другое…','bad'); }
+      ov.remove(); S.paused=false;
+      placeOrder(t,d);
+    };
+    opts.appendChild(b);
+  });
+  document.body.appendChild(ov);
+}
+function placeOrder(t,dish){
+  const drink=pick(ALL_DRINKS);
+  t.order={dish:dish.name,dishEmoji:dish.emoji,drink:drink.name,drinkEmoji:drink.emoji,drinkCat:drink.cat};
+  t.orderTaken=true; t.patience=100;
+  t.drinkTimer=CFG.drinkPrep; t.foodTimer=CFG.foodPrep;
+  t.drinkReady=false; t.foodReady=false;
+  t.drinksServed=false; t.foodServed=false; t.billRequested=false;
+  t.drinkWrong=false; t.foodWrong=false;
+  S.stats.dishes++;
+  toast('Заказ принят: '+dish.name+' + '+drink.name);
+  updateUI();
+}
+
+/* ═══════════════════ ОПЛАТА ═══════════════════ */
+function openPaymentModal(t){
+  S.paused=true;
+  const total=t.totalBill;
+  const isCash=t.payMode==='cash';
+  const cashGiven=t.cashGiven;
+  const changeNeeded=isCash?cashGiven-total:0;
+
+  const ov=document.createElement('div'); ov.className='overlay';
+  ov.innerHTML=`
+    <div class="modal">
+      <h3>Оплата · Стол ${t.id}</h3>
+      <div class="sub">${isCash?'💵 Гость платит наличными':'💳 Гость платит картой'}</div>
+      <div style="padding:4px 0 12px">
+        <div class="bill-row"><span>Блюдо</span><span>${t.order.dishEmoji} ${t.order.dish}</span></div>
+        <div class="bill-row"><span>Напиток</span><span>${t.order.drinkEmoji} ${t.order.drink}</span></div>
+        <div class="bill-row"><span>Гостей</span><span>×${t.guests}</span></div>
+        <div class="bill-row total"><span>К оплате</span><span>${total} ₽</span></div>
+        ${isCash?`<div class="bill-row" style="color:#f5d78a;font-size:14px;padding-top:8px"><span>Гость даёт</span><span>${cashGiven} ₽</span></div>`:''}
+      </div>
+      ${isCash?`
+        <label class="form-label">Введите сдачу</label>
+        <input class="form-input" id="pay-input" type="number" inputmode="numeric" placeholder="₽" autocomplete="off">
+      `:`
+        <label class="form-label">Введите сумму на терминале</label>
+        <input class="form-input" id="pay-input" type="number" inputmode="numeric" placeholder="₽" autocomplete="off">
+      `}
+      <div class="form-error" id="pay-err"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="pay-cancel" style="background:linear-gradient(180deg,#4a3050,#2a1830)">Отмена</button>
+        <button class="btn big gold" id="pay-ok">${isCash?'Дать сдачу':'Пробить'}</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  const inp=ov.querySelector('#pay-input');
+  const err=ov.querySelector('#pay-err');
+  setTimeout(()=>inp.focus(),100);
+
+  const close=()=>{ ov.remove(); S.paused=false; };
+  ov.querySelector('#pay-cancel').onclick=close;
+
+  const check=()=>{
+    const v=num(inp.value);
+    if(v===null){ err.textContent='Введите сумму'; return; }
+    let ok=false;
+    if(isCash){
+      const delta=Math.abs(v-changeNeeded);
+      ok = delta<0.5;
+    } else {
+      const delta=Math.abs(v-total);
+      ok = delta<0.5;
+    }
+    if(ok){
+      paySuccess(t);
+      ov.remove(); S.paused=false;
+    } else {
+      err.textContent = isCash
+        ? `Неверная сдача. Проверьте: ${cashGiven} − ${total}`
+        : `Сумма не совпадает с чеком. Введите ${total} ₽`;
+      t.payMistakes=(t.payMistakes||0)+1;
+      S.stats.payMistakes++;
+      inp.value='';
+      inp.focus();
+    }
+  };
+  ov.querySelector('#pay-ok').onclick=check;
+  inp.onkeydown=e=>{ if(e.key==='Enter') check(); };
+  ov.onclick=e=>{ if(e.target===ov) close(); };
+}
+
+function paySuccess(t){
+  const baseTip=Math.round(t.guests*40*(0.45+t.patience/200))+t.bonus;
+  const penalty=(t.payMistakes||0)*30;
+  const tip=Math.max(0,baseTip-penalty);
+  S.stats.tips+=tip;
+  S.stats.served+=t.guests;
+  const payLabel=t.payMode==='cash'?'наличные':'карта';
+  toast(`Стол ${t.id}: оплата (${payLabel}) ✓ Чаевые +${tip}₽`,'ok');
+  Object.assign(t,{guests:0,dirty:true,orderTaken:false,drinksServed:false,foodServed:false,
+    billRequested:false,order:null,calledAdmin:false,payMode:null,totalBill:0,cashGiven:0,payMistakes:0});
+  updateUI();
+}
+
+/* ═══════════════════ ВЫВОД ЧАЕВЫХ ═══════════════════ */
+function openTipsWithdraw(){
+  if(!S||S.phase!=='results'||S.tipsWithdrawn) return;
+  const ov=document.createElement('div'); ov.className='overlay';
+  ov.innerHTML=`
+    <div class="modal">
+      <h3>💳 Вывод чаевых</h3>
+      <div class="sub">Сумма к выводу: <b style="color:#f5d78a">${S.stats.tips} ₽</b></div>
+      <div class="form-group">
+        <label class="form-label">Номер карты</label>
+        <input class="form-input" id="card-num" type="text" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000" autocomplete="off">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="form-group">
+          <label class="form-label">Срок действия</label>
+          <input class="form-input" id="card-exp" type="text" inputmode="numeric" maxlength="5" placeholder="ММ/ГГ" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label class="form-label">CVC</label>
+          <input class="form-input" id="card-cvc" type="password" inputmode="numeric" maxlength="3" placeholder="•••" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-error" id="card-err"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="card-cancel" style="background:linear-gradient(180deg,#4a3050,#2a1830)">Отмена</button>
+        <button class="btn big gold" id="card-ok">ВЫВЕСТИ</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+
+  const cn=ov.querySelector('#card-num');
+  cn.oninput=()=>{
+    let v=cn.value.replace(/\D/g,'').slice(0,16);
+    cn.value=v.replace(/(.{4})/g,'$1 ').trim();
+  };
+  const ce=ov.querySelector('#card-exp');
+  ce.oninput=()=>{
+    let v=ce.value.replace(/\D/g,'').slice(0,4);
+    if(v.length>2) v=v.slice(0,2)+'/'+v.slice(2);
+    ce.value=v;
+  };
+  const cc=ov.querySelector('#card-cvc');
+  cc.oninput=()=>{ cc.value=cc.value.replace(/\D/g,'').slice(0,3); };
+
+  const err=ov.querySelector('#card-err');
+  ov.querySelector('#card-cancel').onclick=()=>ov.remove();
+  ov.querySelector('#card-ok').onclick=()=>{
+    const numVal=cn.value.replace(/\s/g,'');
+    const expVal=ce.value;
+    const cvcVal=cc.value;
+    if(numVal.length!==16){ err.textContent='Номер карты — 16 цифр'; return; }
+    const m=expVal.match(/^(\d{2})\/(\d{2})$/);
+    if(!m){ err.textContent='Срок действия — ММ/ГГ'; return; }
+    const mm=+m[1], yy=+m[2];
+    if(mm<1||mm>12){ err.textContent='Неверный месяц'; return; }
+    if(yy<24){ err.textContent='Карта просрочена'; return; }
+    if(cvcVal.length!==3){ err.textContent='CVC — 3 цифры'; return; }
+
+    S.tipsWithdrawn=true;
+    S.withdrawnCard='•••• '+numVal.slice(-4);
+    ov.remove();
+    toast('✓ Чаевые выведены на карту '+S.withdrawnCard,'ok');
+    render();
+  };
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+}
+window.openTipsWithdraw=openTipsWithdraw;
+
+/* ═══════════════════ UI UPDATE ═══════════════════ */
+function updateUI(){
+  if(!els.tables) return;
+  if(els.timer) els.timer.querySelector('b').textContent=fmt(S.shiftTime);
+  const hs=document.querySelector('#h-served'); if(hs) hs.textContent=S.stats.served;
+  const ht=document.querySelector('#h-tips');   if(ht) ht.textContent=S.stats.tips+'₽';
+  const ha=document.querySelector('#h-angry');  if(ha) ha.textContent=S.stats.angry;
+  const hw=document.querySelector('#h-warn');   if(hw) hw.textContent=S.admin.warnings+'/'+S.admin.maxWarnings;
+  if(els.timer) els.timer.classList.toggle('warn',S.shiftTime<30);
+
+  if(els.carry){
+    if(S.carrying){
+      const t=getTable(S.carrying.tableId);
+      const wrong = t && ((S.carrying.kind==='drinks'&&t.drinkWrong)||(S.carrying.kind==='food'&&t.foodWrong));
+      els.carry.className='carrying'+(wrong?' wrong':'');
+      const lbl=(S.carrying.kind==='drinks'?'🥤 Напитки':'🍽️ Блюда')+' — стол '+S.carrying.tableId+(wrong?' · КОСЯК!':'');
+      els.carry.innerHTML=`<div>${lbl}</div>`;
+    } else {
+      els.carry.className='carrying none';
+      els.carry.textContent='Руки свободны';
+    }
+  }
+
+  S.tables.forEach(t=>{
+    const u=els.tables[t.id]; if(!u) return;
+    const active=S.carrying&&S.carrying.tableId===t.id;
+    u.root.classList.toggle('active',!!active);
+    u.root.classList.toggle('dirty',t.dirty);
+    u.root.classList.toggle('empty',t.guests===0&&!t.dirty);
+    u.root.classList.toggle('calling',t.calledAdmin&&S.admin.status==='called');
+
+    u.guests.textContent=t.dirty?'🧹 убрать':(t.guests?'👥 '+t.guests:'свободен');
+
+    const p=(t.guests>0&&!t.dirty)?Math.max(0,Math.min(100,t.patience)):100;
+    u.fill.style.width=p+'%';
+    u.fill.className=p>60?'good':p>30?'warn':'bad';
+    u.fill.parentElement.style.opacity=(t.guests>0&&!t.dirty)?1:0.25;
+
+    u.label.textContent=tableStageText(t);
+    u.label.classList.toggle('calling',t.calledAdmin&&S.admin.status==='called');
+
+    if(t.order){
+      u.order.innerHTML=`🍽️ ${t.order.dishEmoji} <b>${t.order.dish}</b><br>${t.order.drinkEmoji} ${t.order.drink}`;
+    } else {
+      u.order.innerHTML='';
+    }
+
+    const a=tableAction(t);
+    u.btn.textContent=a.label;
+    u.btn.disabled=!a.act;
+    u.btn.className='btn'
+      +(a.act==='order'?' gold':'')
+      +(a.act==='pay'?' blue':'')
+      +((a.act==='serve_drinks'||a.act==='serve_food')?' green':'');
+  });
+
+  renderBars();
+  updateCharStation();
+}
+
+function renderBars(){
+  if(!els.barList||!els.kitList) return;
+  const bar=[],kit=[];
+  S.tables.forEach(t=>{
+    if(t.guests>0&&!t.dirty&&t.orderTaken){
+      if(t.drinkReady&&!t.drinksServed) bar.push(t);
+      if(t.foodReady&&!t.foodServed)   kit.push(t);
+    }
+  });
+  if(els.barCount) els.barCount.textContent=bar.length;
+  if(els.kitCount) els.kitCount.textContent=kit.length;
+  paintList(bar,els.barList,'drinks','bar');
+  paintList(kit,els.kitList,'food','kit');
+}
+
+function paintList(list,el,kind,key){
+  const sig=list.map(t=>t.id+':'+(t.order?t.order.dish:'')+':'+(kind==='drinks'?t.drinkWrong:t.foodWrong)).join('|');
+  if(chipSigs[key]===sig) return;
+  chipSigs[key]=sig;
+  if(!list.length){ el.innerHTML='<div class="empty-note">Пусто</div>'; return; }
+  el.innerHTML='';
+  list.forEach(t=>{
+    const wrong = kind==='drinks'?t.drinkWrong:t.foodWrong;
+    const c=document.createElement('div');
+    c.className='chip'+(wrong?' wrong':'');
+    if(wrong){
+      const wrongName = kind==='drinks'?t.wrongDrink:t.wrongDish;
+      c.innerHTML=`
+        <span>⚠️</span>
+        <span>Стол ${t.id}</span>
+        <span class="tag">${wrongName||'ошибка'}</span>
+        <button class="mini-btn danger" data-return="${kind}:${t.id}">↩</button>`;
+    } else {
+      const em=kind==='drinks'?(t.order?t.order.drinkEmoji:'🥤'):(t.order?t.order.dishEmoji:'🍽️');
+      const nm=kind==='drinks'?(t.order?t.order.drink:'напитки'):(t.order?t.order.dish:'блюда');
+      c.dataset.pick=t.id;
+      c.innerHTML=`<span>${em}</span><span>Стол ${t.id}</span><span class="tag">${nm}</span>`;
+    }
+    el.appendChild(c);
+  });
+}
+
+/* ═══════════════════ СТАРТ ═══════════════════ */
+S=newState();
+render();
+</script>
+</body>
+</html>
